@@ -1681,6 +1681,15 @@
         <button type="button" class="nailong-pose-btn" data-pose="stack" aria-label="Tower Stack">
           <svg viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="5" ry="2.2"/><ellipse cx="12" cy="12" rx="6" ry="2.4"/><ellipse cx="12" cy="17" rx="7" ry="2.6"/></svg>
         </button>
+        <button type="button" class="nailong-pose-btn" data-pose="heart" aria-label="Heart Shape">
+          <svg viewBox="0 0 24 24"><path d="M12 20.5s-7-4.4-8.8-9.2A5.1 5.1 0 0 1 12 6a5.1 5.1 0 0 1 8.8 5.3c-1.8 4.8-8.8 9.2-8.8 9.2z"/></svg>
+        </button>
+        <button type="button" class="nailong-pose-btn" data-pose="star" aria-label="Star Shape">
+          <svg viewBox="0 0 24 24"><polygon points="12 2.8 14.7 9.2 21.6 9.8 16.4 14.3 17.9 21.1 12 17.5 6.1 21.1 7.6 14.3 2.4 9.8 9.3 9.2 12 2.8"/></svg>
+        </button>
+        <button type="button" class="nailong-pose-btn" data-pose="poop" aria-label="Poop Swirl">
+          <svg viewBox="0 0 24 24"><path d="M7 19.5h10M5.6 15.6h12.8M7.2 11.7h9.6M9.4 7.8h5.2M11 3.9h2.2"/><path d="M12 19.5c-1.5 0-2.6-1-2.6-2.3 0-1.4 1.2-2.4 2.6-2.4"/></svg>
+        </button>
       </div>
 
       <button type="button" id="nailongWaveBtn" class="island-chip-btn" aria-label="Harmonic Wave">
@@ -1924,6 +1933,12 @@
       </button>
       <button type="button" class="spatial-mode-btn" data-mode="vortex" aria-label="Orbit">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.6"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(-24 12 12)"/></svg>
+      </button>
+      <button type="button" class="spatial-mode-btn" data-mode="star" aria-label="Star">
+        <svg viewBox="0 0 24 24"><polygon points="12 2.8 14.7 9.2 21.6 9.8 16.4 14.3 17.9 21.1 12 17.5 6.1 21.1 7.6 14.3 2.4 9.8 9.3 9.2 12 2.8"/></svg>
+      </button>
+      <button type="button" class="spatial-mode-btn" data-mode="poop" aria-label="Poop">
+        <svg viewBox="0 0 24 24"><path d="M7 19.5h10M5.6 15.6h12.8M7.2 11.7h9.6M9.4 7.8h5.2M11 3.9h2.2"/><path d="M12 19.5c-1.5 0-2.6-1-2.6-2.3 0-1.4 1.2-2.4 2.6-2.4"/></svg>
       </button>
     </div>
 
@@ -2848,6 +2863,10 @@
         nebulaVel: 0,
         vortexBlend: 0,
         vortexVel: 0,
+        starBlend: 0,
+        starVel: 0,
+        poopBlend: 0,
+        poopVel: 0,
 
         gatherActive: false,
         gatherBlend: 0,
@@ -3247,6 +3266,8 @@
         uScatter: { value: 0 },
         uNebula: { value: 0 },
         uVortex: { value: 0 },
+        uStar: { value: 0 },
+        uPoop: { value: 0 },
         uShimmer: { value: 0.84 },
         uBendVec: { value: new THREE.Vector2(0, 0) },
         uWhipVec: { value: new THREE.Vector2(0, 0) },
@@ -3258,6 +3279,29 @@
         uPal5: { value: new THREE.Color(initPal.foliage[5]) }
       };
 
+      // Shared shape functions for heart / star / poop formations
+      const SHAPE_STAR_POLY = (() => {
+        const pts = [];
+        for (let k = 0; k < 10; k++) {
+          const R = (k % 2 === 0) ? 2.9 : 1.32;
+          const a = Math.PI / 2 + k * Math.PI / 5;
+          pts.push([Math.cos(a) * R, Math.sin(a) * R]);
+        }
+        return pts;
+      })();
+      function shapeStarPoint(u, fill = 1) {
+        u = ((u % 1) + 1) % 1;
+        const seg = Math.floor(u * 10) % 10;
+        const f = (u * 10) - Math.floor(u * 10);
+        const a = SHAPE_STAR_POLY[seg];
+        const b = SHAPE_STAR_POLY[(seg + 1) % 10];
+        return [(a[0] + (b[0] - a[0]) * f) * fill, (a[1] + (b[1] - a[1]) * f) * fill];
+      }
+      function shapePoopRadius(t) {
+        t = Math.min(1, Math.max(0, t));
+        return 3.0 * Math.pow(1 - t, 0.62) * (0.88 + 0.14 * Math.abs(Math.sin(t * Math.PI * 4.5)));
+      }
+
       function buildFoliageSystem(isReflection = false) {
         const geo = new THREE.BufferGeometry();
         const treePos = new Float32Array(FOLIAGE_COUNT * 3);
@@ -3265,6 +3309,8 @@
         const scatterPos = new Float32Array(FOLIAGE_COUNT * 3);
         const nebulaPos = new Float32Array(FOLIAGE_COUNT * 3);
         const vortexPos = new Float32Array(FOLIAGE_COUNT * 3);
+        const poopPos = new Float32Array(FOLIAGE_COUNT * 3);
+        const starPos = new Float32Array(FOLIAGE_COUNT * 3);
         const roles = new Float32Array(FOLIAGE_COUNT);
         const tints = new Float32Array(FOLIAGE_COUNT);
         const sizes = new Float32Array(FOLIAGE_COUNT);
@@ -3333,6 +3379,22 @@
           vortexPos[i3 + 1] = 3.75 + vz * 0.34 + (Math.random() - 0.5) * 0.22;
           vortexPos[i3 + 2] = vz * 0.94;
 
+          // Poop-swirl soft-serve volume: stacked tiers tapering upward with a spiral ridge
+          const pt = Math.random();
+          const pR = shapePoopRadius(pt * 0.97) * Math.pow(Math.random(), 0.5);
+          const pA = Math.random() * Math.PI * 2 + pt * 4.0;
+          poopPos[i3]     = Math.cos(pA) * pR;
+          poopPos[i3 + 1] = 0.62 + pt * 4.35 + (Math.random() - 0.5) * 0.10;
+          poopPos[i3 + 2] = Math.sin(pA) * pR;
+
+          // Five-point star cloud facing the camera
+          const su = Math.random();
+          const sf = Math.pow(Math.random(), 0.55);
+          const sp = shapeStarPoint(su, sf);
+          starPos[i3]     = sp[0];
+          starPos[i3 + 1] = 3.2 + sp[1];
+          starPos[i3 + 2] = (Math.random() - 0.5) * 1.15;
+
           // Assign rich multi-layered color role (0..5) based on radial depth & artistic distribution
           const roll = Math.random();
           let role = 1.0;
@@ -3366,6 +3428,8 @@
         geo.setAttribute('aScatter', new THREE.BufferAttribute(scatterPos, 3));
         geo.setAttribute('aNebula', new THREE.BufferAttribute(nebulaPos, 3));
         geo.setAttribute('aVortex', new THREE.BufferAttribute(vortexPos, 3));
+        geo.setAttribute('aPoop', new THREE.BufferAttribute(poopPos, 3));
+        geo.setAttribute('aStar', new THREE.BufferAttribute(starPos, 3));
         geo.setAttribute('aRole', new THREE.BufferAttribute(roles, 1));
         geo.setAttribute('aTint', new THREE.BufferAttribute(tints, 1));
         geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
@@ -3383,6 +3447,8 @@
             uniform float uScatter;
             uniform float uNebula;
             uniform float uVortex;
+            uniform float uStar;
+            uniform float uPoop;
             uniform float uShimmer;
             uniform vec2 uBendVec;
             uniform vec2 uWhipVec;
@@ -3396,6 +3462,8 @@
             attribute vec3 aScatter;
             attribute vec3 aNebula;
             attribute vec3 aVortex;
+            attribute vec3 aPoop;
+            attribute vec3 aStar;
             attribute float aRole;
             attribute float aTint;
             attribute float aSize;
@@ -3419,6 +3487,11 @@
               p = mix(p, aScatter, uScatter);
               p = mix(p, aNebula, uNebula);
               p = mix(p, aVortex, uVortex);
+              p = mix(p, aPoop, uPoop);
+              p = mix(p, aStar, uStar);
+              if (uPoop > 0.05) {
+                p.x += sin(uTime * 2.1 + p.y * 2.2) * 0.018 * uPoop;
+              }
               if (uHeart > 0.05) {
                 float beat = 1.0 + sin(uTime * 7.1) * 0.045 * uHeart;
                 p.xy = (p.xy - vec2(0.0, 3.9)) * beat + vec2(0.0, 3.9);
@@ -3444,6 +3517,7 @@
               // Subtle micro-chromatic shift per needle for painterly richness
               baseC += vec3(aTint * 0.16, aTint * 0.10, -aTint * 0.12);
               baseC = mix(baseC, uPal5, spiralWave * 0.16 * uShimmer);
+              baseC = mix(baseC, vec3(0.66, 0.38, 0.18) + uPal3 * 0.18, uPoop * 0.62);
 
               float twSpeed = aRole > 2.5 ? 3.8 : 2.2;
               float tw = 0.58 + 0.42 * sin(uTime * twSpeed + aSeed * 3.7);
@@ -3529,6 +3603,15 @@
         const vr = i % 2 === 0 ? 3.65 : 5.15;
         const vortexSlot = new THREE.Vector3(Math.cos(va) * vr, 3.85 + Math.sin(va) * vr * 0.34, Math.sin(va) * vr * 0.94);
 
+        const stU = i / JEWEL_COUNT;
+        const stPt = shapeStarPoint(stU, 0.9 + (i % 3) * 0.05);
+        const starSlot = new THREE.Vector3(stPt[0], 3.2 + stPt[1], Math.cos(i * 1.3) * 0.55);
+
+        const ptN = i / JEWEL_COUNT;
+        const pAngJ = i * 2.39996 + ptN * 5.0;
+        const pRadJ = shapePoopRadius(ptN * 0.96) * (0.92 + (i % 5) * 0.03);
+        const poopSlot = new THREE.Vector3(Math.cos(pAngJ) * pRadJ, 0.78 + ptN * 4.1, Math.sin(pAngJ) * pRadJ);
+
         const holder = new THREE.Group();
         holder.position.copy(treeSlot);
         const isDiamond = i % 4 === 0;
@@ -3551,6 +3634,8 @@
           scatterSlot,
           nebulaSlot,
           vortexSlot,
+          starSlot,
+          poopSlot,
           curPos: treeSlot.clone(),
           phase: Math.random() * Math.PI * 2
         });
@@ -3890,6 +3975,9 @@
         { hNorm: 0.835, count: 4,  scale: 0.88 }
       ];
 
+      const POSE_POOP_LAYERS = [14, 12, 10, 9, 7, 6, 4, 2, 1, 1]; // sum 66
+      const POSE_STAR_RINGS = [{ s: 1.0, n: 28 }, { s: 0.72, n: 20 }, { s: 0.45, n: 13 }, { s: 0.20, n: 5 }]; // sum 66
+
       function computeModeSlots(idx, totalEst, hangSlot) {
         const t = ((idx % totalEst) / totalEst) * Math.PI * 2;
         const hx = 16 * Math.pow(Math.sin(t), 3) * 0.195;
@@ -3917,13 +4005,44 @@
         const colAng = (col / 6) * Math.PI * 2 + 0.28;
         const stackSlot = new THREE.Vector3(Math.sin(colAng) * 3.15, 0.78 + row * 0.52, Math.cos(colAng) * 3.15);
 
+        // Poop-swirl pose: 10 tapering rings with a spiral twist, 1:1 with the ornament count
+        {
+          const pIdx = idx % 66;
+          let pLayer = 0, pJ = 0, pAcc = 0;
+          for (let l = 0; l < POSE_POOP_LAYERS.length; l++) {
+            if (pIdx < pAcc + POSE_POOP_LAYERS[l]) { pLayer = l; pJ = pIdx - pAcc; break; }
+            pAcc += POSE_POOP_LAYERS[l];
+          }
+          const pCount = POSE_POOP_LAYERS[pLayer];
+          const pT = (pLayer / (POSE_POOP_LAYERS.length - 1)) * 0.96;
+          const pRad = shapePoopRadius(pT) * 0.92;
+          const pAng = (pJ / pCount) * Math.PI * 2 + pLayer * 0.62;
+          var poopShapeSlot = new THREE.Vector3(
+            Math.cos(pAng) * pRad,
+            0.9 + pLayer * 0.44,
+            Math.sin(pAng) * pRad
+          );
+        }
+        // Star pose: rings hugging a five-point star outline
+        {
+          const pIdx = idx % 66;
+          let sRing = 0, sJ = 0, sAcc = 0;
+          for (let r = 0; r < POSE_STAR_RINGS.length; r++) {
+            if (pIdx < sAcc + POSE_STAR_RINGS[r].n) { sRing = r; sJ = pIdx - sAcc; break; }
+            sAcc += POSE_STAR_RINGS[r].n;
+          }
+          const sCount = POSE_STAR_RINGS[sRing].n;
+          const sp = shapeStarPoint(sJ / sCount + sRing * 0.11, POSE_STAR_RINGS[sRing].s);
+          var starShapeSlot = new THREE.Vector3(sp[0], 3.2 + sp[1], Math.sin(idx * 1.7) * 0.12);
+        }
+
         let gatherSlot = hangSlot.clone();
         if (idx < 12) {
           const pAng = (idx / 12) * Math.PI * 2;
           gatherSlot = new THREE.Vector3(Math.sin(pAng) * 4.35, 0.88, Math.cos(pAng) * 4.35);
         }
 
-        return { heartSlot, scatterSlot, nebulaSlot, vortexSlot, stackSlot, gatherSlot };
+        return { heartSlot, scatterSlot, nebulaSlot, vortexSlot, stackSlot, gatherSlot, poopShapeSlot, starShapeSlot };
       }
 
       function spawnMochiOrnament({ hNorm, theta, baseScale, fromNozzle = false, kind = 'frog' }) {
@@ -4411,7 +4530,10 @@
           btn.classList.toggle('active', btn.dataset.mode === state.spatialMode);
         });
         document.querySelectorAll('.nailong-pose-btn').forEach((btn) => {
-          btn.classList.toggle('active', btn.dataset.pose === state.nailongPose);
+          const p = btn.dataset.pose;
+          const shapeMode = (p === 'heart' || p === 'star' || p === 'poop');
+          const active = shapeMode ? state.spatialMode === p : (state.spatialMode === 'tree' && state.nailongPose === p);
+          btn.classList.toggle('active', active);
         });
 
         document.body.classList.toggle('gather-active', state.spatialMode === 'tree' && state.gatherActive);
@@ -4500,8 +4622,15 @@
           e.stopPropagation();
           wakeUI();
           SoundEngine.unlockAndEnable();
+          const pose = btn.dataset.pose || 'hang';
+          if (pose === 'heart' || pose === 'star' || pose === 'poop') {
+            state.gatherActive = false;
+            setSpatialMode(pose);
+            triggerMochiDominoWave();
+            return;
+          }
           if (state.spatialMode !== 'tree') setSpatialMode('tree', true);
-          state.nailongPose = btn.dataset.pose || 'hang';
+          state.nailongPose = pose;
           if (state.nailongPose === 'stack') state.gatherActive = false;
           triggerMochiDominoWave();
           syncNavigationUI();
@@ -4965,6 +5094,9 @@
         'Organic Hang': '自然垂坠 · Organic',
         'Symmetric Grid': '黄金阵列 · Symmetry',
         'Tower Stack': '叠叠高塔 · Tower',
+        'Heart Shape': '爱心阵列 · Heart',
+        'Star Shape': '五角星芒 · Star',
+        'Poop Swirl': '旋涡雪堆 · Poop',
         'Harmonic Wave': '多米诺音浪 · Wave',
         'Circle Gathering': '篝火茶会 · Gathering',
         'Compose Note': '书写火漆信 · Note',
@@ -4982,6 +5114,8 @@
         'Mirror Lake': '黑曜镜湖 · Mirror Lake',
         'Constellation': '璀璨星云 · Nebula',
         'Orbit': '星环轨道 · Orbit',
+        'Star': '五角星芒 · Star',
+        'Poop': '旋涡雪堆 · Poop',
         'Signature Gaze': '经典坏笑 · Signature',
         'Joyful Gaze': '治愈笑颜 · Joyful',
         'Serene Gaze': '静谧微醺 · Serene',
@@ -5746,6 +5880,8 @@
         else if (e.key === '3') setSpatialMode('scatter');
         else if (e.key === '4') setSpatialMode('nebula');
         else if (e.key === '5') setSpatialMode('vortex');
+        else if (e.key === '6') setSpatialMode('star');
+        else if (e.key === '7') setSpatialMode('poop');
         else if (e.key.toLowerCase() === 'w') triggerMochiDominoWave();
       });
 
@@ -5883,18 +6019,24 @@
         [state.scatterBlend, state.scatterVel] = stepSpring(state.scatterBlend, state.scatterVel, state.spatialMode === 'scatter' ? 1 : 0, modeStiff, modeDamp, dt);
         [state.nebulaBlend, state.nebulaVel]   = stepSpring(state.nebulaBlend,  state.nebulaVel,  state.spatialMode === 'nebula'  ? 1 : 0, modeStiff, modeDamp, dt);
         [state.vortexBlend, state.vortexVel]   = stepSpring(state.vortexBlend,  state.vortexVel,  state.spatialMode === 'vortex'  ? 1 : 0, modeStiff, modeDamp, dt);
+        [state.starBlend, state.starVel]       = stepSpring(state.starBlend,    state.starVel,    state.spatialMode === 'star'    ? 1 : 0, modeStiff, modeDamp, dt);
+        [state.poopBlend, state.poopVel]       = stepSpring(state.poopBlend,    state.poopVel,    state.spatialMode === 'poop'    ? 1 : 0, modeStiff, modeDamp, dt);
 
         state.heartBlend   = clamp(state.heartBlend,   0, 1.12);
         state.scatterBlend = clamp(state.scatterBlend, 0, 1.08);
         state.nebulaBlend  = clamp(state.nebulaBlend,  0, 1.12);
         state.vortexBlend  = clamp(state.vortexBlend,  0, 1.12);
+        state.starBlend    = clamp(state.starBlend,    0, 1.12);
+        state.poopBlend    = clamp(state.poopBlend,    0, 1.12);
 
         foliageUniforms.uHeart.value   = state.heartBlend;
         foliageUniforms.uScatter.value = state.scatterBlend;
         foliageUniforms.uNebula.value  = state.nebulaBlend;
         foliageUniforms.uVortex.value  = state.vortexBlend;
+        foliageUniforms.uStar.value    = state.starBlend;
+        foliageUniforms.uPoop.value    = state.poopBlend;
 
-        const nonTree = clamp(state.heartBlend + state.scatterBlend + state.nebulaBlend + state.vortexBlend, 0, 1);
+        const nonTree = clamp(state.heartBlend + state.scatterBlend + state.nebulaBlend + state.vortexBlend + state.starBlend + state.poopBlend, 0, 1);
         ribbonUniformsList[0].uOpacity.value = 0.56 * (1 - nonTree);
         ribbonUniformsList[1].uOpacity.value = 0.45 * (1 - nonTree);
         ribbonUniformsList[2].uOpacity.value = 0.38 * (1 - nonTree);
@@ -6106,6 +6248,8 @@
           if (state.scatterBlend > 0.005) jTarget.lerp(jw.scatterSlot, state.scatterBlend);
           if (state.nebulaBlend > 0.005) jTarget.lerp(jw.nebulaSlot, state.nebulaBlend);
           if (state.vortexBlend > 0.005) jTarget.lerp(jw.vortexSlot, state.vortexBlend);
+          if (state.starBlend > 0.005) jTarget.lerp(jw.starSlot, state.starBlend);
+          if (state.poopBlend > 0.005) jTarget.lerp(jw.poopSlot, state.poopBlend);
           jw.curPos.lerp(jTarget, Math.min(1, dt * 7.5));
           jw.holder.position.copy(jw.curPos);
           applyLocalCantilever(jw.holder.position, jw.curPos.y, 1.0 + 0.08 * jw.curPos.length());
@@ -6174,6 +6318,8 @@
           if (state.scatterBlend > 0.005) targetPos.lerp(m.scatterSlot, state.scatterBlend);
           if (state.nebulaBlend > 0.005) targetPos.lerp(m.nebulaSlot, state.nebulaBlend);
           if (state.vortexBlend > 0.005) targetPos.lerp(m.vortexSlot, state.vortexBlend);
+          if (state.starBlend > 0.005) targetPos.lerp(m.starShapeSlot, state.starBlend);
+          if (state.poopBlend > 0.005) targetPos.lerp(m.poopShapeSlot, state.poopBlend);
 
           const attachWeight = (inPartySeat || state.nailongPose === 'stack' || state.scatterBlend > 0.5) ? 0.0 : 1.0;
           if (attachWeight > 0.01) {
@@ -6223,7 +6369,7 @@
           m.curScale = lerp(m.curScale, m.baseScale, Math.min(1, dt * 6));
           m.rig.root.scale.setScalar(m.curScale);
 
-          const hideThread = state.scatterBlend > 0.4 || state.nailongPose === 'stack' || (inPartySeat && state.gatherBlend > 0.4);
+          const hideThread = state.scatterBlend > 0.4 || state.starBlend > 0.4 || state.poopBlend > 0.4 || state.nailongPose === 'stack' || (inPartySeat && state.gatherBlend > 0.4);
           m.rig.clasp.visible = !hideThread;
           m.rig.thread.visible = !hideThread;
 
