@@ -1668,7 +1668,7 @@
 
     <div class="island-collapsible-body" id="islandCollapsibleBody">
       <span class="nailong-count-pill" id="nailongCountBadge">
-        <span id="nailongCountNum">64</span>
+        <span id="nailongCountNum">66</span>
       </span>
 
       <div class="pose-seg-track" role="tablist" aria-label="Arrangement">
@@ -2622,6 +2622,34 @@
       mochiAtlasTex.encoding = THREE.sRGBEncoding;
       mochiAtlasTex.minFilter = THREE.LinearFilter;
       mochiAtlasTex.magFilter = THREE.LinearFilter;
+
+      // Extra character atlases: each is a 3x3 tile of its own single portrait so the
+      // existing turntable shader (which samples a 3x3 grid) shows a crisp static sprite.
+      function makeTiledCharacterAtlas(url) {
+        const c = document.createElement('canvas');
+        c.width = CELL_W * 3;
+        c.height = CELL_H * 3;
+        const tex = new THREE.CanvasTexture(c);
+        tex.flipY = false;
+        tex.encoding = THREE.sRGBEncoding;
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        const img = new Image();
+        img.onload = () => {
+          const g = c.getContext('2d');
+          g.clearRect(0, 0, c.width, c.height);
+          for (let r = 0; r < 3; r++) {
+            for (let col = 0; col < 3; col++) {
+              g.drawImage(img, col * CELL_W, r * CELL_H, CELL_W, CELL_H);
+            }
+          }
+          tex.needsUpdate = true;
+        };
+        img.src = url;
+        return tex;
+      }
+      const mochiEggAtlasTex = makeTiledCharacterAtlas('img/egg.png');
+      const mochiGirlAtlasTex = makeTiledCharacterAtlas('img/girl.png');
 
       const hoodTex = new THREE.Texture(hoodImgEl);
       hoodTex.encoding = THREE.sRGBEncoding;
@@ -3718,14 +3746,14 @@
       const hitSphereGeo = new THREE.SphereGeometry(0.36, 8, 8);
       const hitHiddenMat = new THREE.MeshBasicMaterial({ visible: false });
 
-      function createMochiShaderMaterial() {
+      function createMochiShaderMaterial(atlasTex = mochiAtlasTex) {
         return new THREE.ShaderMaterial({
           transparent: true,
           side: THREE.DoubleSide,
           depthWrite: true,
           alphaTest: 0.06,
           uniforms: {
-            uAtlas: { value: mochiAtlasTex },
+            uAtlas: { value: atlasTex },
             uAngleIdx: { value: 8.0 }, // 0.0 (Back) .. 8.0 (Front)
             uFlipX: { value: 0.0 },
             uSquish: { value: 0.0 },
@@ -3809,7 +3837,7 @@
         });
       }
 
-      function createMochiFrogOrnamentRig() {
+      function createMochiFrogOrnamentRig(atlasTex = mochiAtlasTex) {
         const root = new THREE.Group();
 
         const clasp = new THREE.Mesh(claspRingGeo, goldThreadMat);
@@ -3823,7 +3851,7 @@
         const billboard = new THREE.Group();
         root.add(billboard);
 
-        const shaderMat = createMochiShaderMaterial();
+        const shaderMat = createMochiShaderMaterial(atlasTex);
         const mesh = new THREE.Mesh(mochiQuadGeo, shaderMat);
         billboard.add(mesh);
 
@@ -3853,8 +3881,8 @@
       const mochiHitMeshes = [];
 
       const MOCHI_TIERS = [
-        { hNorm: 0.080, count: 15, scale: 1.24 },
-        { hNorm: 0.205, count: 13, scale: 1.18 },
+        { hNorm: 0.080, count: 16, scale: 1.24 },
+        { hNorm: 0.205, count: 14, scale: 1.18 },
         { hNorm: 0.335, count: 11, scale: 1.12 },
         { hNorm: 0.465, count: 9,  scale: 1.06 },
         { hNorm: 0.595, count: 7,  scale: 1.00 },
@@ -3898,7 +3926,7 @@
         return { heartSlot, scatterSlot, nebulaSlot, vortexSlot, stackSlot, gatherSlot };
       }
 
-      function spawnMochiOrnament({ hNorm, theta, baseScale, fromNozzle = false }) {
+      function spawnMochiOrnament({ hNorm, theta, baseScale, fromNozzle = false, kind = 'frog' }) {
         const idx = mochiItems.length;
         const yTree = TREE_BASE_Y + hNorm * TREE_HEIGHT + 0.32;
         const coneRadius = TREE_BASE_RADIUS * Math.pow(1.0 - hNorm, 0.88) * 0.98 + 0.16;
@@ -3915,7 +3943,8 @@
           Math.cos(theta) * (coneRadius + 0.04)
         );
 
-        const rig = createMochiFrogOrnamentRig();
+        const extraAtlas = kind === 'egg' ? mochiEggAtlasTex : (kind === 'girl' ? mochiGirlAtlasTex : mochiAtlasTex);
+        const rig = createMochiFrogOrnamentRig(extraAtlas);
         const anchor = new THREE.Group();
         const startPos = fromNozzle ? new THREE.Vector3(0, STAR_HOME_Y + 1.02, 0.25) : hangSlot.clone();
         anchor.position.copy(startPos);
@@ -3944,6 +3973,7 @@
           hNorm,
           theta,
           baseScale,
+          kind,
           anchor,
           rig,
           mirrorSprite,
@@ -3987,6 +4017,8 @@
         }
       }
 
+      let spawnCursor = 0;
+      const MOCHI_KINDS = ['frog', 'egg', 'girl'];
       MOCHI_TIERS.forEach((tier, tierIdx) => {
         const phase = (tierIdx % 2) * (Math.PI / tier.count);
         for (let k = 0; k < tier.count; k++) {
@@ -3995,7 +4027,8 @@
             hNorm: tier.hNorm,
             theta,
             baseScale: tier.scale,
-            fromNozzle: false
+            fromNozzle: false,
+            kind: MOCHI_KINDS[spawnCursor++ % MOCHI_KINDS.length]
           });
         }
       });
@@ -6218,6 +6251,10 @@
           const u = m.rig.shaderMat.uniforms;
           u.uAngleIdx.value = clamp(angleDeg / 22.5, 0.0, 8.0);
           u.uFlipX.value = dotFRight < 0 ? 1.0 : 0.0;
+          if (m.kind && m.kind !== 'frog') {
+            u.uAngleIdx.value = 8.0;
+            u.uFlipX.value = 0.0;
+          }
           u.uSquish.value = m.squish + Math.sin(elapsed * 2.2 + m.wavePhase) * 0.035;
           u.uSwayPhase.value = elapsed * wiggleFreq + m.wavePhase;
           u.uWiggleAmp.value = 0.015 + state.wiggleTempo * 0.024 + Math.abs(m.velZ) * 0.012;
