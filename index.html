@@ -3298,8 +3298,17 @@
         return [(a[0] + (b[0] - a[0]) * f) * fill, (a[1] + (b[1] - a[1]) * f) * fill];
       }
       function shapePoopRadius(t) {
-        t = Math.min(1, Math.max(0, t));
-        return 3.0 * Math.pow(1 - t, 0.62) * (0.88 + 0.14 * Math.abs(Math.sin(t * Math.PI * 4.5)));
+        t = Math.min(0.999, Math.max(0, t));
+        // 5 stacked soft-serve curls: each tier bulges then pinches before the next, narrowing upward
+        const tiers = 5;
+        const k = Math.min(tiers - 1, Math.floor(t * tiers));
+        const local = t * tiers - k;
+        const base = 3.05 * Math.pow(1 - k / tiers, 1.1);
+        return base * (0.72 + 0.42 * Math.sin(local * Math.PI * 0.92 + 0.25));
+      }
+      function shapePoopCenterX(t) {
+        const s = Math.max(0, (t - 0.72) / 0.28);
+        return 0.85 * Math.pow(s, 2.2);
       }
 
       function buildFoliageSystem(isReflection = false) {
@@ -3383,7 +3392,7 @@
           const pt = Math.random();
           const pR = shapePoopRadius(pt * 0.97) * Math.pow(Math.random(), 0.5);
           const pA = Math.random() * Math.PI * 2 + pt * 4.0;
-          poopPos[i3]     = Math.cos(pA) * pR;
+          poopPos[i3]     = shapePoopCenterX(pt * 0.97) + Math.cos(pA) * pR;
           poopPos[i3 + 1] = 0.62 + pt * 4.35 + (Math.random() - 0.5) * 0.10;
           poopPos[i3 + 2] = Math.sin(pA) * pR;
 
@@ -3610,7 +3619,7 @@
         const ptN = i / JEWEL_COUNT;
         const pAngJ = i * 2.39996 + ptN * 5.0;
         const pRadJ = shapePoopRadius(ptN * 0.96) * (0.92 + (i % 5) * 0.03);
-        const poopSlot = new THREE.Vector3(Math.cos(pAngJ) * pRadJ, 0.78 + ptN * 4.1, Math.sin(pAngJ) * pRadJ);
+        const poopSlot = new THREE.Vector3(shapePoopCenterX(ptN * 0.96) + Math.cos(pAngJ) * pRadJ, 0.78 + ptN * 4.1, Math.sin(pAngJ) * pRadJ);
 
         const holder = new THREE.Group();
         holder.position.copy(treeSlot);
@@ -4018,7 +4027,7 @@
           const pRad = shapePoopRadius(pT) * 0.92;
           const pAng = (pJ / pCount) * Math.PI * 2 + pLayer * 0.62;
           var poopShapeSlot = new THREE.Vector3(
-            Math.cos(pAng) * pRad,
+            shapePoopCenterX(pT) + Math.cos(pAng) * pRad,
             0.9 + pLayer * 0.44,
             Math.sin(pAng) * pRad
           );
