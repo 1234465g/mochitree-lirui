@@ -1773,12 +1773,6 @@
       </svg>
     </button>
 
-    <button id="musicNextBtn" class="glass-glyph-btn" type="button" aria-label="Next Track" data-tip="切换音乐 · Next Track">
-      <svg viewBox="0 0 24 24">
-        <path d="M5 7h10M11 3l4 4-4 4M5 17h10M11 13l4 4-4 4"/>
-      </svg>
-    </button>
-
     <button id="soundToggle" class="glass-glyph-btn muted" type="button" aria-label="Audio">
       <svg viewBox="0 0 24 24">
         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
@@ -2244,11 +2238,7 @@
       // =========================================================================
       const MochiBGM = (() => {
         // 主音轨：music/bgm.mp3（循环）；找不到就退回生成式环境音
-        const TRACKS = [
-          { name: 'MochiTree Ambient', url: './music/bgm.mp3', official: '' },
-          { name: '周杰伦 · 圣诞星', url: './music/christmas-star.mp3', official: 'https://www.youtube.com/watch?v=tvVIiWqMGq0' }
-        ];
-        let trackIndex = 0;
+        const TRACK_URL = './music/bgm.mp3';
         const TRACK_LEVEL = 0.62;
         const GEN_LEVEL = 0.55;
 
@@ -2266,7 +2256,6 @@
         let nextAt = 0, step = 0, barTimer = null, sparkTimer = null;
         let mutedByVisibility = false;
         let track = null, trackSrc = null, trackBad = false;
-        let trackMissingNotified = false;
 
         const btn = () => document.getElementById('bgmToggle');
 
@@ -2325,32 +2314,13 @@
 
         function buildTrack() {
           if (track || trackBad || !ac) return;
-          const entry = TRACKS[trackIndex];
           try {
             track = new Audio();
-            track.src = entry.url;
+            track.src = TRACK_URL;
             track.loop = true;
             track.preload = 'auto';
             track.crossOrigin = 'anonymous';
-            track.addEventListener('error', () => {
-              trackBad = true;
-              track = null;
-              trackSrc = null;
-              if (!trackMissingNotified && entry.official) {
-                trackMissingNotified = true;
-                const tip = document.getElementById('appleHudTooltip');
-                if (tip) {
-                  tip.textContent = '《圣诞星》需要放入 music/christmas-star.mp3，点击提示可打开官方版本';
-                  tip.classList.add('visible');
-                  setTimeout(() => tip.classList.remove('visible'), 4200);
-                  tip.onclick = () => window.open(entry.official, '_blank', 'noopener');
-                }
-              }
-              if (playing && mode === 'file') {
-                mode = 'gen';
-                startGen();
-              }
-            });
+            track.addEventListener('error', () => { trackBad = true; track = null; trackSrc = null; });
             trackSrc = ac.createMediaElementSource(track);
             trackSrc.connect(master);
           } catch (err) {
@@ -2358,31 +2328,6 @@
             track = null;
             trackSrc = null;
           }
-        }
-
-        function updateTrackLabel() {
-          const b = btn();
-          if (!b) return;
-          b.dataset.track = TRACKS[trackIndex].name;
-          b.setAttribute('data-tip', `${TRACKS[trackIndex].name} · 背景音乐`);
-        }
-
-        function nextTrack() {
-          const wasPlaying = playing;
-          if (track) { try { track.pause(); } catch (_) {} }
-          if (trackSrc) { try { trackSrc.disconnect(); } catch (_) {} }
-          track = null;
-          trackSrc = null;
-          trackBad = false;
-          trackMissingNotified = false;
-          trackIndex = (trackIndex + 1) % TRACKS.length;
-          updateTrackLabel();
-          if (ac) buildTrack();
-          if (wasPlaying) {
-            playing = false;
-            start();
-          }
-          return TRACKS[trackIndex].name;
         }
 
         /* ---------------- generative fallback ---------------- */
@@ -2586,14 +2531,6 @@
         function boot() {
           const b = btn();
           if (b) b.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
-          const nextBtn = document.getElementById('musicNextBtn');
-          if (nextBtn) nextBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const name = nextTrack();
-            if (typeof pulseAura === 'function') pulseAura();
-            nextBtn.setAttribute('data-tip', `当前音乐 · ${name}`);
-          });
-          updateTrackLabel();
 
           // ---- 进页面自动播放 ----
           // 若浏览器允许（高媒体参与度/启动参数关闭自动播放限制），这里直接响；
@@ -2631,7 +2568,7 @@
         }
 
         window.MochiBGM = {
-          toggle, start, stop, setSoundEnabled, nextTrack,
+          toggle, start, stop, setSoundEnabled,
           isPlaying: () => playing,
           _el: btn,
           _debug: () => ({
@@ -2726,8 +2663,8 @@
         img.src = url;
         return tex;
       }
-      const mochiEggAtlasTex = makeTiledCharacterAtlas('https://static.milkyfrog.com/assets/family/fam-02-1129e7f1.webp');
-      const mochiGirlAtlasTex = makeTiledCharacterAtlas('https://static.milkyfrog.com/assets/family/fam-08-2f0c3243.webp');
+      const mochiEggAtlasTex = makeTiledCharacterAtlas('img/egg.png');
+      const mochiGirlAtlasTex = makeTiledCharacterAtlas('img/girl.png');
 
       const hoodTex = new THREE.Texture(hoodImgEl);
       hoodTex.encoding = THREE.sRGBEncoding;
@@ -3994,30 +3931,6 @@
         });
       }
 
-      const santaHatRedMat = new THREE.MeshStandardMaterial({
-        color: 0xc81d25, roughness: 0.72, metalness: 0.04
-      });
-      const santaHatWhiteMat = new THREE.MeshStandardMaterial({
-        color: 0xfff8ef, roughness: 0.82, metalness: 0.0
-      });
-      const santaHatConeGeo = new THREE.ConeGeometry(0.16, 0.28, 16);
-      const santaHatBrimGeo = new THREE.CylinderGeometry(0.15, 0.17, 0.045, 16);
-      const santaHatPomGeo = new THREE.SphereGeometry(0.052, 12, 10);
-
-      function createSantaHat() {
-        const group = new THREE.Group();
-        group.position.set(0, 0.10, 0.08);
-        const brim = new THREE.Mesh(santaHatBrimGeo, santaHatWhiteMat);
-        brim.position.y = 0.005;
-        const cone = new THREE.Mesh(santaHatConeGeo, santaHatRedMat);
-        cone.position.y = 0.15;
-        cone.rotation.z = -0.12;
-        const pom = new THREE.Mesh(santaHatPomGeo, santaHatWhiteMat);
-        pom.position.set(0.045, 0.292, 0);
-        group.add(brim, cone, pom);
-        return group;
-      }
-
       function createMochiFrogOrnamentRig(atlasTex = mochiAtlasTex) {
         const root = new THREE.Group();
 
@@ -4036,9 +3949,6 @@
         const mesh = new THREE.Mesh(mochiQuadGeo, shaderMat);
         billboard.add(mesh);
 
-        const santaHat = createSantaHat();
-        billboard.add(santaHat);
-
         const aura = new THREE.Sprite(new THREE.SpriteMaterial({
           map: warmGlowTex,
           color: 0xf8ce46,
@@ -4055,7 +3965,7 @@
         hitMesh.position.y = -0.36;
         billboard.add(hitMesh);
 
-        return { root, billboard, mesh, shaderMat, clasp, thread, aura, hitMesh, santaHat };
+        return { root, billboard, mesh, shaderMat, clasp, thread, aura, hitMesh };
       }
 
       // =========================================================================
@@ -4608,47 +4518,13 @@
         triggerIceRipple(0, 0);
       }
 
-      function speakMochi(text, { pitch = 1.2, rate = 1.05 } = {}) {
-        if (!('speechSynthesis' in window)) return;
-        try {
-          window.speechSynthesis.cancel();
-          const u = new SpeechSynthesisUtterance(text);
-          u.lang = 'zh-CN';
-          u.pitch = pitch;
-          u.rate = rate;
-          u.volume = 1;
-          window.speechSynthesis.speak(u);
-        } catch (_) {}
-      }
-
-      function playNailongLaugh() {
-        speakMochi('哈哈哈哈哈哈', { pitch: 1.45, rate: 1.18 });
-        SoundEngine.playFoley('celesta', 0.9);
-      }
-
-      function playDoubaoVoice() {
-        // 使用浏览器中文语音作为无外部密钥的回退，用户提供豆包音频后可替换这里。
-        speakMochi('豆包来啦', { pitch: 1.05, rate: 0.92 });
-        SoundEngine.playFoley('celesta', 0.55);
-      }
-
       function pokeMochi(item) {
         SoundEngine.unlockAndEnable();
         pulseAura();
         item.squishVel -= 5.6 * (0.6 + state.bounciness * 0.8);
-        item.hopVel = item.kind === 'egg' ? 7.2 : 2.5;
+        item.hopVel = 2.5;
         item.spinTarget += Math.PI * 2;
-        item.velZ += item.kind === 'egg' ? 4.6 : 3.4;
-        if (item.kind === 'frog') {
-          playNailongLaugh();
-          item.squishVel -= 3.6;
-        } else if (item.kind === 'egg') {
-          SoundEngine.playFoley('bounce', 0.95);
-          item.squishVel -= 4.8;
-        } else if (item.kind === 'girl') {
-          playDoubaoVoice();
-          item.squishVel -= 2.2;
-        }
+        item.velZ += 3.4;
 
         const wp = new THREE.Vector3();
         item.anchor.getWorldPosition(wp);
