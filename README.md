@@ -1,19 +1,15 @@
 # MochiTree
 
-MochiTree 是一个挂着 64 只麻薯角色的 3D 圣诞树娱乐页面。
+MochiTree — 挂着 64 只麻薯青蛙的 3D 空间装置页。单文件 three.js 场景，另配一首背景音乐。
 
-## 本次节日更新
-
-- 所有树上角色加入 3D 圣诞帽。
-- 点击奶龙角色会触发大笑和弹跳反馈。
-- 点击奶蛋会进行更高的跳跃。
-- 点击豆奶会播放“豆包来啦”的中文语音反馈。
-- 右上角切歌按钮可在环境音乐与周杰伦《圣诞星》曲目槽位之间切换。
-- 如果仓库里没有放入授权的 `music/christmas-star.mp3`，页面会继续使用生成式环境音，并提示官方音乐入口。
+- 原作者：[xjsbx8/mochi-tree](https://github.com/xjsbx8/mochi-tree)（AGPL/MIT 见 LICENSE）
+- 本仓库版本：把 three.js / canvas-confetti / MediaPipe Hands 全部本地化（不再依赖任何 CDN），并加入可开关的背景音乐与自动播放逻辑
 
 ## 在线访问
 
-https://1234465g.github.io/mochitree-lirui/
+https://<你的用户名>.github.io/<仓库名>/
+
+> 打开即自动播放背景音乐（浏览器若拦截，点一下页面任意处开始）；右上角音符按钮可随时静音。
 
 ## 本地运行
 
@@ -21,16 +17,14 @@ https://1234465g.github.io/mochitree-lirui/
 python -m http.server 8899 --directory .
 ```
 
-然后打开 http://127.0.0.1:8899/ 。
+然后浏览器打开 http://127.0.0.1:8899/ 。直接双击 index.html 也可以，但手势识别需要 HTTP(S)。
 
 ## 目录
 
 ```
-index.html                 页面本体与互动逻辑
-libs/                      three.js、confetti 和手势识别依赖
-music/bgm.mp3              环境音乐
-music/README.md            《圣诞星》曲目说明
-ASSET-SOURCES.md           角色素材来源与使用提醒
+index.html                 页面本体（场景、配色坞、BGM 引擎）
+libs/three.min.js          three.js r128
+libs/confetti.browser.js   撒花
+libs/hands/                MediaPipe Hands（可选手势，23MB）
+music/bgm.mp3              背景音乐
 ```
-
-原项目来源：[xjsbx8/mochi-tree](https://github.com/xjsbx8/mochi-tree)。
